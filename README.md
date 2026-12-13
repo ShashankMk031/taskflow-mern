@@ -97,6 +97,7 @@ Required environment variables: `MONGODB_URI` (and optionally `PORT`, default `5
 ## AI Development Experience – Code0
 
 Code0 was used throughout the development of TaskFlow as the visual Git client and coding agent. It was used to inspect the existing codebase and repository state (file structure, diffs, declared dependencies), to plan and implement the backend foundation and subsequent features in small, verifiable steps, and to review the resulting files before accepting them. Environment handling was kept safe throughout: `.env` contents were never read or printed, and example files were kept to placeholders only.
+
 *Limitation* : 
 One honest limitation from the workflow: at one point, waiting for tasks to continue was paused because `npx nodemon src/server.js` did not end — Nodemon is a long-running development server, so it never exits on its own. Verification therefore leaned on code inspection and the health endpoint rather than waiting for the process to finish.
 
