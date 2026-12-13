@@ -27,11 +27,6 @@ No router, state library, or test runner is used; the frontend talks to the API 
 
 Requests flow from the React frontend through the Express REST API and Mongoose to MongoDB Atlas:
 
-```mermaid
-graph LR
-    Client["React frontend (client)<br/>Vite dev server :5173"] -->|"fetch + VITE_API_URL"| API["Express REST API (server)<br/>/api/tasks, /api/health"]
-    API -->|Mongoose models| DB["MongoDB Atlas"]
-```
 
 - **`client/`** — The React single-page application. `src/App.jsx` holds the view/filter state and data loading, `src/api/taskApi.js` is the thin `fetch` layer that calls the API using `VITE_API_URL`, and `src/components/` contains `Dashboard`, `TaskList`, `Sidebar`, `TaskModal`, and `DeleteConfirmModal`. It is built and served by Vite.
 - **`server/`** — The Express API, organised by concern: `src/config/db.js` connects Mongoose (and fails fast if `MONGODB_URI` is missing), `src/models/Task.js` defines the task schema and its priority/status enums, `src/controllers/taskController.js` implements the CRUD handlers with validation, `src/routes/` wires up the health check and task routes, and `src/middleware/errorMiddleware.js` provides the 404 handler and centralized JSON error responses. `src/server.js` parses JSON, enables CORS for `http://localhost:5173` only, mounts the routes, and starts listening **only after** a successful database connection.
@@ -47,7 +42,7 @@ graph LR
 ### Clone and install
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/ShashankMk031/taskflow-mern.git
 cd taskflow-mern
 cd server && npm install
 cd ../client && npm install
@@ -99,20 +94,10 @@ Expected local URLs:
 
 Required environment variables: `MONGODB_URI` (and optionally `PORT`, default `5001`) for the server; `VITE_API_URL` for the client. For a production-mode backend, use `npm start` in `server/` instead of `npm run dev`.
 
-## Screenshots or Short Demonstration
-
-No screenshots or demo recordings exist in this repository yet. A `screenshots/` directory has been created (currently holding only a `.gitkeep` placeholder so it is tracked by Git), and the following captures still need to be taken and placed there with these exact filenames:
-
-- `screenshots/dashboard.png` — the Dashboard view with the four summary cards (Total, Pending, In Progress, Completed), the completion progress bar, and the recent-tasks list.
-- `screenshots/task-list.png` — the All Tasks view showing the search box, status and priority filter dropdowns, and task cards with priority/status badges and due dates.
-- `screenshots/task-modal.png` — the create/edit task modal showing the title, description, priority, status, and due date fields.
-
-No demo video exists yet; if one is recorded later, it can be added to this section at that time. No placeholder images or external demo links are included.
-
 ## AI Development Experience – Code0
 
 Code0 was used throughout the development of TaskFlow as the visual Git client and coding agent. It was used to inspect the existing codebase and repository state (file structure, diffs, declared dependencies), to plan and implement the backend foundation and subsequent features in small, verifiable steps, and to review the resulting files before accepting them. Environment handling was kept safe throughout: `.env` contents were never read or printed, and example files were kept to placeholders only.
-
+*Limitation* : 
 One honest limitation from the workflow: at one point, waiting for tasks to continue was paused because `npx nodemon src/server.js` did not end — Nodemon is a long-running development server, so it never exits on its own. Verification therefore leaned on code inspection and the health endpoint rather than waiting for the process to finish.
 
 ## Specific Code0 Development Tasks
