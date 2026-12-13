@@ -1,11 +1,14 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 
 const router = Router();
 
 router.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
+  const dbState = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
+  res.status(200).json({
+    success: true,
+    message: 'Server is running.',
+    database: dbState,
   });
 });
 

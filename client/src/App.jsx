@@ -1,122 +1,242 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createTask, deleteTask, fetchTasks, updateTask } from './api/taskApi';
+import Dashboard from './components/Dashboard';
+import DeleteConfirmModal from './components/DeleteConfirmModal';
+import Sidebar from './components/Sidebar';
+import TaskList from './components/TaskList';
+import TaskModal from './components/TaskModal';
+import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0)
+const VIEW_TITLES = {
+  all: 'All Tasks',
+  Pending: 'Pending Tasks',
+  'In Progress': 'In Progress Tasks',
+  Completed: 'Completed Tasks',
+};
+
+export default function App() {
+  const [tasks, setTasks] = useState([]);
+  const [activeView, setActiveView] = useState('dashboard');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [taskToDelete, setTaskToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchTasks();
+      setTasks(data);
+    } catch (err) {
+      setError(err.message || 'Unable to load tasks. Please check your connection.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTasks();
+  }, [loadTasks]);
+
+  const counts = useMemo(() => {
+    const summary = {
+      total: tasks.length,
+      Pending: 0,
+      'In Progress': 0,
+      Completed: 0,
+    };
+    for (const task of tasks) {
+      if (summary[task.status] !== undefined) {
+        summary[task.status] += 1;
+      }
+    }
+    return summary;
+  }, [tasks]);
+
+  const handleSelectView = (view) => {
+    setActiveView(view);
+    if (view === 'Pending' || view === 'In Progress' || view === 'Completed') {
+      setStatusFilter(view);
+    } else if (view === 'all') {
+      setStatusFilter('');
+    }
+  };
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((task) => {
+      if (statusFilter && task.status !== statusFilter) return false;
+      if (priorityFilter && task.priority !== priorityFilter) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        if (!task.title.toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }, [tasks, statusFilter, priorityFilter, search]);
+
+  const hasActiveFilters = Boolean(search.trim() || statusFilter || priorityFilter);
+
+  const handleClearFilters = () => {
+    setSearch('');
+    setStatusFilter('');
+    setPriorityFilter('');
+    if (activeView !== 'dashboard') {
+      setActiveView('all');
+    }
+  };
+
+  const openCreateModal = () => {
+    setEditingTask(null);
+    setIsTaskModalOpen(true);
+  };
+
+  const openEditModal = (task) => {
+    setEditingTask(task);
+    setIsTaskModalOpen(true);
+  };
+
+  const handleSaveTask = async (payload) => {
+    setIsSubmitting(true);
+    try {
+      if (editingTask) {
+        await updateTask(editingTask._id, payload);
+      } else {
+        await createTask(payload);
+      }
+      setIsTaskModalOpen(false);
+      setEditingTask(null);
+      await loadTasks();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleStatusChange = async (id, newStatus) => {
+    setError('');
+    try {
+      await updateTask(id, { status: newStatus });
+      await loadTasks();
+    } catch (err) {
+      setError(err.message || 'Failed to update task status.');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!taskToDelete) return;
+    setIsDeleting(true);
+    setError('');
+    try {
+      await deleteTask(taskToDelete._id);
+      setTaskToDelete(null);
+      await loadTasks();
+    } catch (err) {
+      setError(err.message || 'Failed to delete task.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <Sidebar
+        activeView={activeView}
+        onSelectView={handleSelectView}
+        counts={counts}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+      />
 
-      <div className="ticks"></div>
+      <div className="main-area">
+        <header className="mobile-topbar">
+          <button
+            type="button"
+            className="menu-btn"
+            onClick={() => setIsSidebarOpen(true)}
+            aria-label="Open navigation"
+          >
+            ☰
+          </button>
+          <span className="mobile-brand">TaskFlow</span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={openCreateModal}>
+            + New
+          </button>
+        </header>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <main className="content-container">
+          {error && (
+            <div className="alert alert-error banner" role="alert">
+              <span>{error}</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={loadTasks}>
+                Retry
+              </button>
+            </div>
+          )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+          {loading ? (
+            <div className="loading-state card">
+              <div className="spinner" aria-hidden="true" />
+              <p>Loading your tasks...</p>
+            </div>
+          ) : activeView === 'dashboard' ? (
+            <Dashboard
+              tasks={tasks}
+              counts={counts}
+              onNewTask={openCreateModal}
+              onEditTask={openEditModal}
+              onStatusChange={handleStatusChange}
+              onViewAll={() => handleSelectView('all')}
+            />
+          ) : (
+            <TaskList
+              title={VIEW_TITLES[activeView] || 'Tasks'}
+              tasks={filteredTasks}
+              search={search}
+              onSearchChange={setSearch}
+              statusFilter={statusFilter}
+              onStatusFilterChange={(val) => {
+                setStatusFilter(val);
+                setActiveView(val || 'all');
+              }}
+              priorityFilter={priorityFilter}
+              onPriorityFilterChange={setPriorityFilter}
+              onClearFilters={handleClearFilters}
+              hasActiveFilters={hasActiveFilters}
+              onNewTask={openCreateModal}
+              onEditTask={openEditModal}
+              onDeleteTask={setTaskToDelete}
+              onStatusChange={handleStatusChange}
+            />
+          )}
+        </main>
+      </div>
+
+      <TaskModal
+        isOpen={isTaskModalOpen}
+        task={editingTask}
+        onClose={() => {
+          setIsTaskModalOpen(false);
+          setEditingTask(null);
+        }}
+        onSave={handleSaveTask}
+        isSubmitting={isSubmitting}
+      />
+
+      <DeleteConfirmModal
+        task={taskToDelete}
+        onCancel={() => setTaskToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeleting}
+      />
+    </div>
+  );
 }
-
-export default App

@@ -1,25 +1,24 @@
 // Centralized error handler: responds with appropriate status and message
-// For development, include stack trace; for production, hide it
 const errorMiddleware = (err, req, res, next) => {
-  // Determine status code
-  const statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || err.status || 500;
+  let message = err.message || 'Internal Server Error';
 
-  // Log error details
-  console.error(`[${req.method}] ${req.originalUrl} - ${err.message}`);
-  console.error(err.stack);
-
-  // Build response
-  const response = {
-    message: err.message || 'Internal Server Error',
-    status: 'error',
-  };
-
-  // Include stack only in development
-  if (process.env.NODE_ENV !== 'production') {
-    response.stack = err.stack;
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors)
+      .map((e) => e.message)
+      .join(', ');
+  } else if (err.name === 'CastError') {
+    statusCode = 400;
+    message = 'Invalid resource ID format';
   }
 
-  res.status(statusCode).json(response);
+  console.error(`[${req.method}] ${req.originalUrl} - ${statusCode} - ${message}`);
+
+  res.status(statusCode).json({
+    success: false,
+    message,
+  });
 };
 
 // 404 handler: routes not matched above
